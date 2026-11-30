@@ -66,24 +66,26 @@ steps:
 
 <!-- markdownlint-disable MD013 -->
 
-| Variable Name          | Description                                                                                           | Required | Default             |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- | -------- | ------------------- |
-| debug                  | Enable debug mode for verbose output                                                                  | No       | false               |
-| github_token           | GitHub token for API access (changed files)                                                           | No       | ${{ github.token }} |
-| github_summary         | Generate GitHub execution environment summary in GITHUB_STEP_SUMMARY                                  | No       | false               |
-| gerrit_summary         | Generate Gerrit parameters summary in GITHUB_STEP_SUMMARY (independent of github_summary)             | No       | true                |
-| files_summary          | Generate changed files summary in GITHUB_STEP_SUMMARY (independent of github_summary)                 | No       | false               |
-| gerrit_include_comment | Include Gerrit comment in summaries and JSON/YAML outputs (may contain sensitive data; use with care) | No       | false               |
-| artifact_upload        | Upload metadata as workflow artifact                                                                  | No       | true                |
-| artifact_formats       | Comma-separated list of formats to upload (json, yaml)                                                | No       | json,yaml           |
-| change_detection       | Changed files detection method: 'git' or 'github_api'                                                 | No       | (auto)              |
-| git_fetch_depth        | Depth for git fetch --deepen in shallow clones                                                        | No       | 15                  |
-| dependency_change      | Detect dependency file changes: 'true' or 'false' (see Dependency Change Detection)                   | No       | false               |
-| dependency_ecosystems  | Comma-separated dependency-change-action presets; empty means every preset                            | No       | (all presets)       |
-| dependency_patterns    | Extra dependency file patterns, one per line                                                          | No       | ''                  |
-| dependency_path_prefix | Project directory within the repository, for dependency change detection                              | No       | .                   |
-| gerrit_refspec         | Set when the checkout is a Gerrit change; the base is then the change's parent                        | No       | ''                  |
-| dependency_base        | Explicit base commit for dependency change detection                                                  | No       | ''                  |
+| Variable Name                  | Description                                                                                           | Required | Default             |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- | -------- | ------------------- |
+| debug                          | Enable debug mode for verbose output                                                                  | No       | false               |
+| github_token                   | GitHub token for API access (changed files)                                                           | No       | ${{ github.token }} |
+| github_summary                 | Generate GitHub execution environment summary in GITHUB_STEP_SUMMARY                                  | No       | false               |
+| gerrit_summary                 | Generate Gerrit parameters summary in GITHUB_STEP_SUMMARY (independent of github_summary)             | No       | true                |
+| files_summary                  | Generate changed files summary in GITHUB_STEP_SUMMARY (independent of github_summary)                 | No       | false               |
+| gerrit_include_comment         | Include Gerrit comment in summaries and JSON/YAML outputs (may contain sensitive data; use with care) | No       | false               |
+| artifact_upload                | Upload metadata as workflow artifact                                                                  | No       | true                |
+| artifact_formats               | Comma-separated list of formats to upload (json, yaml)                                                | No       | json,yaml           |
+| change_detection               | Changed files detection method: 'git' or 'github_api'                                                 | No       | (auto)              |
+| git_fetch_depth                | Depth for git fetch --deepen in shallow clones                                                        | No       | 15                  |
+| dependency_change              | Detect dependency file changes: 'true' or 'false' (see Dependency Change Detection)                   | No       | false               |
+| dependency_ecosystems          | Comma-separated dependency-change-action presets; empty means every preset                            | No       | (all presets)       |
+| dependency_patterns            | Extra dependency file patterns, one per line                                                          | No       | ''                  |
+| dependency_path_prefix         | Project directory within the repository, for dependency change detection                              | No       | .                   |
+| dependency_extra_path_prefixes | JSON array of further project directories, relative to the repository root                            | No       | ''                  |
+| dependency_extra_files         | JSON array of files, relative to the repository root, that count as dependency files                  | No       | ''                  |
+| gerrit_refspec                 | Set when the checkout is a Gerrit change; the base is then the change's parent                        | No       | ''                  |
+| dependency_base                | Explicit base commit for dependency change detection                                                  | No       | ''                  |
 
 <!-- markdownlint-enable MD013 -->
 
@@ -723,14 +725,16 @@ empty. Any other value fails the step.
 
 <!-- markdownlint-disable MD013 -->
 
-| Input                    | Default   | Meaning                                                                                |
-| ------------------------ | --------- | -------------------------------------------------------------------------------------- |
-| `dependency_change`      | `'false'` | `'true'` runs detection; any value other than `true` or `false` fails the step         |
-| `dependency_ecosystems`  | `''`      | Comma-separated presets; empty means every preset                                      |
-| `dependency_patterns`    | `''`      | Extra patterns, one per line, passed through as `patterns`                             |
-| `dependency_path_prefix` | `'.'`     | Passed through as `path-prefix`                                                        |
-| `gerrit_refspec`         | `''`      | Set when the caller's checkout is a Gerrit change; passed through as `gerrit-refspec`  |
-| `dependency_base`        | `''`      | Explicit base commit, passed through as `base`; for tests and special cases            |
+| Input                            | Default   | Meaning                                                                               |
+| -------------------------------- | --------- | ------------------------------------------------------------------------------------- |
+| `dependency_change`              | `'false'` | `'true'` runs detection; any value other than `true` or `false` fails the step        |
+| `dependency_ecosystems`          | `''`      | Comma-separated presets; empty means every preset                                     |
+| `dependency_patterns`            | `''`      | Extra patterns, one per line, passed through as `patterns`                            |
+| `dependency_path_prefix`         | `'.'`     | Passed through as `path-prefix`                                                       |
+| `dependency_extra_path_prefixes` | `''`      | JSON array of further project directories, passed through as `extra-path-prefixes`    |
+| `dependency_extra_files`         | `''`      | JSON array of files matched by full path, passed through as `extra-files`             |
+| `gerrit_refspec`                 | `''`      | Set when the caller's checkout is a Gerrit change; passed through as `gerrit-refspec` |
+| `dependency_base`                | `''`      | Explicit base commit, passed through as `base`; for tests and special cases           |
 
 | Output                     | Value                                                         |
 | -------------------------- | ------------------------------------------------------------- |
@@ -739,6 +743,13 @@ empty. Any other value fails the step.
 | `dependency_change_base`   | The commit compared against; empty when unresolved or off     |
 
 <!-- markdownlint-enable MD013 -->
+
+`dependency_extra_path_prefixes` and `dependency_extra_files` serve a
+project whose build reads directories or files outside
+`dependency_path_prefix`: the detector treats each extra directory as it
+treats `path-prefix`, and counts each named file as a dependency file
+whatever its name. Paths are relative to the repository root, and the
+detector validates both.
 
 An empty `dependency_ecosystems` selects every preset: `node`, `python`,
 `go`, `maven`, `gradle`, `rust` and `docker`. Matching too much costs one
@@ -757,16 +768,21 @@ it untouched, skips detection and reports an unresolved result with a
 warning. When detection is on, the step summary records
 `Dependency change: <reason>` whatever the summary inputs say.
 
-The detector runs `python3` from `PATH`, and the action finds the `git`
-it passes the detector on `PATH` too. The action checks `git` on every
-run, since the metadata step runs the same approved `git`; see [Which
-git the action runs](#which-git-the-action-runs). A caller's earlier
-step can put a checkout directory such as `.venv/bin` or `bin/` first on
-`PATH`, where the change under review could supply either. So the action
-sets up its own interpreter before detection, checks that `python3`
-resolves to it, and clears `PYTHONEXECUTABLE` and `__PYVENV_LAUNCHER__`
-for both that check and the detector, since they can redirect Python on
-macOS even in isolated mode. The action passes the detector, through its
+The detector sets up its own Python 3.13 with `actions/setup-python`,
+leaving `PATH` and the caller's Python variables untouched, and runs
+that interpreter by its absolute path in isolated mode. With detection
+on, a job sets up Python 3.13 as well as the action's own Python 3.11,
+downloading it where the runner's tool cache lacks it. The action
+finds the `git` it passes the detector on `PATH`, and checks `git` on
+every run, since the metadata step runs the same approved `git`; see
+[Which git the action runs](#which-git-the-action-runs). A caller's
+earlier step can put a checkout directory such as `.venv/bin` or `bin/`
+first on `PATH`, where the change under review could supply either
+`python3` or `git`. So the action sets up its own interpreter before
+detection, checks that `python3` resolves to it, and clears
+`PYTHONEXECUTABLE` and `__PYVENV_LAUNCHER__` for both that check and
+the detector, since they can redirect Python on macOS even in isolated
+mode. The action passes the detector, through its
 `git` input, the first executable `git` on `PATH`, the one a `PATH`
 lookup would run; the detector runs that one file and never searches
 `PATH`, so a first `git` that fails to start gives an unresolved result
