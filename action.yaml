@@ -80,6 +80,18 @@ inputs:
     description: 'Project directory within the repository'
     required: false
     default: '.'
+  dependency_extra_path_prefixes:
+    description: >-
+      JSON array of further project directories, relative to the
+      repository root, treated as dependency_path_prefix is
+    required: false
+    default: ''
+  dependency_extra_files:
+    description: >-
+      JSON array of files, relative to the repository root, that count as
+      dependency files, matched exactly
+    required: false
+    default: ''
   gerrit_refspec:
     description: >-
       Set when the caller's checkout is a Gerrit change; the base is then
@@ -321,8 +333,9 @@ runs:
     # python-path output. Later steps never look Python up on PATH or
     # let uv choose one, since a caller's earlier step can set PATH,
     # UV_PYTHON, VIRTUAL_ENV and similar variables for this job. It
-    # runs first, leaving the checkout alone, so that the dependency
-    # detector, which runs "python3" from PATH, can use it too.
+    # runs first, leaving the checkout alone, so that the input check
+    # step can verify "python3" on PATH resolves to it before detection.
+    # The detector sets up its own Python 3.13 and runs it by path.
     - name: 'Setup Python'
       id: setup-python
       # yamllint disable-line rule:line-length
@@ -532,22 +545,24 @@ runs:
       id: dependency-change
       if: steps.dependency-change-setup.outputs.run == 'true'
       # yamllint disable-line rule:line-length
-      uses: lfreleng-actions/dependency-change-action@9eb559c7768513c551f9649400a27fae257c9f17  # v0.3.0
+      uses: lfreleng-actions/dependency-change-action@d08f966fa8baeb8a4a7589ad4b74824861ffe6a5  # v0.4.0
       env:
-        # The detector runs "python3 -I", but these still redirect the
-        # interpreter on macOS under -I; empty values are ignored.
+        # The detector runs its own interpreter with -I, but these still
+        # redirect it on macOS under -I; empty values are ignored.
         PYTHONEXECUTABLE: ''
         __PYVENV_LAUNCHER__: ''
       with:
         # The git the setup step approved; the detector never searches
         # PATH for one, and runs it without the caller's GIT_* variables
         git: ${{ steps.dependency-change-setup.outputs.git }}
-        # Empty selects every preset dependency-change-action v0.2.0
+        # Empty selects every preset dependency-change-action v0.4.0
         # defines; keep this list in step with the pinned version.
         # yamllint disable-line rule:line-length
         ecosystems: ${{ inputs.dependency_ecosystems || 'node,python,go,maven,gradle,rust,docker' }}
         patterns: ${{ inputs.dependency_patterns }}
         path-prefix: ${{ inputs.dependency_path_prefix }}
+        extra-path-prefixes: ${{ inputs.dependency_extra_path_prefixes }}
+        extra-files: ${{ inputs.dependency_extra_files }}
         gerrit-refspec: ${{ inputs.gerrit_refspec }}
         base: ${{ inputs.dependency_base }}
         output: ${{ steps.dependency-change-setup.outputs.sidecar }}

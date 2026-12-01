@@ -1886,6 +1886,141 @@ jobs:
           [ ! -e "$SIDECAR" ] || { echo '❌ Sidecar left'; exit 1; }
           echo '✅ An applied Gradle script counts as a dependency change'
 
+      # dependency-change-action v0.4.0 added extra-path-prefixes; a
+      # manifest outside path-prefix counts once its directory is named.
+      - name: 'Commit a package.json beside the project directory'
+        id: commit-extra-prefix
+        shell: bash
+        run: |
+          # Add a project file and a node manifest in a sibling directory
+          set -euo pipefail
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          mkdir -p "$SCRATCH_DIR/project" "$SCRATCH_DIR/shared"
+          echo 'project' > "$SCRATCH_DIR/project/notes.txt"
+          echo '{}' > "$SCRATCH_DIR/shared/package.json"
+          git add -- "$SCRATCH_DIR/project/notes.txt" \
+            "$SCRATCH_DIR/shared/package.json"
+          git -c user.name='Test' -c user.email='test@example.invalid' \
+            commit -q --no-gpg-sign -m 'Test: Add shared package.json'
+
+      - name: 'Run action with the project directory only'
+        id: dc-prefix-only
+        uses: $/
+        with:
+          artifact_upload: 'false'
+          dependency_change: 'true'
+          dependency_path_prefix: ${{ env.SCRATCH_DIR }}/project
+          dependency_base: ${{ steps.commit-extra-prefix.outputs.base }}
+
+      - name: 'Run action with the shared directory as an extra prefix'
+        id: dc-extra-prefix
+        uses: $/
+        with:
+          artifact_upload: 'false'
+          dependency_change: 'true'
+          dependency_path_prefix: ${{ env.SCRATCH_DIR }}/project
+          # yamllint disable-line rule:line-length
+          dependency_extra_path_prefixes: ${{ format('["{0}/shared"]', env.SCRATCH_DIR) }}
+          dependency_base: ${{ steps.commit-extra-prefix.outputs.base }}
+
+      - name: 'Check extra prefix verdicts'
+        shell: bash
+        env:
+          WANT_BASE: ${{ steps.commit-extra-prefix.outputs.base }}
+          ONE_CHANGED: ${{ steps.dc-prefix-only.outputs.dependencies_changed }}
+          # yamllint disable-line rule:line-length
+          ONE_REASON: ${{ steps.dc-prefix-only.outputs.dependency_change_reason }}
+          ONE_BASE: ${{ steps.dc-prefix-only.outputs.dependency_change_base }}
+          # yamllint disable-line rule:line-length
+          EXTRA_CHANGED: ${{ steps.dc-extra-prefix.outputs.dependencies_changed }}
+          # yamllint disable-line rule:line-length
+          EXTRA_REASON: ${{ steps.dc-extra-prefix.outputs.dependency_change_reason }}
+          # yamllint disable-line rule:line-length
+          EXTRA_BASE: ${{ steps.dc-extra-prefix.outputs.dependency_change_base }}
+        run: |
+          # The manifest counts only once its directory is a prefix
+          set -euo pipefail
+          for run in ONE EXTRA; do
+            changed_var="${run}_CHANGED"
+            reason_var="${run}_REASON"
+            base_var="${run}_BASE"
+            echo "${run}: changed='${!changed_var}'" \
+              "base='${!base_var}' reason='${!reason_var}'"
+            [ "${!base_var}" = "$WANT_BASE" ] \
+              || { echo "❌ ${run}: Wrong base"; exit 1; }
+          done
+          [ "$ONE_CHANGED" = false ] \
+            || { echo '❌ ONE: Expected false'; exit 1; }
+          [ "$EXTRA_CHANGED" = true ] \
+            || { echo '❌ EXTRA: Expected true'; exit 1; }
+          [ ! -e "$SIDECAR" ] || { echo '❌ Sidecar left'; exit 1; }
+          echo '✅ An extra path prefix brings its manifest into scope'
+
+      # dependency-change-action v0.4.0 added extra-files; a file no
+      # preset matches counts once its path is named.
+      - name: 'Commit a file no preset matches'
+        id: commit-extra-file
+        shell: bash
+        run: |
+          # Add a list of build inputs under a name no preset knows
+          set -euo pipefail
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          mkdir -p "$SCRATCH_DIR"
+          echo 'base-image' > "$SCRATCH_DIR/build-inputs.lst"
+          git add -- "$SCRATCH_DIR/build-inputs.lst"
+          git -c user.name='Test' -c user.email='test@example.invalid' \
+            commit -q --no-gpg-sign -m 'Test: Add build-inputs.lst'
+
+      - name: 'Run action against the unmatched file commit'
+        id: dc-file-only
+        uses: $/
+        with:
+          artifact_upload: 'false'
+          dependency_change: 'true'
+          dependency_base: ${{ steps.commit-extra-file.outputs.base }}
+
+      - name: 'Run action with the file named as an extra file'
+        id: dc-extra-file
+        uses: $/
+        with:
+          artifact_upload: 'false'
+          dependency_change: 'true'
+          # yamllint disable-line rule:line-length
+          dependency_extra_files: ${{ format('["{0}/build-inputs.lst"]', env.SCRATCH_DIR) }}
+          dependency_base: ${{ steps.commit-extra-file.outputs.base }}
+
+      - name: 'Check extra file verdicts'
+        shell: bash
+        env:
+          WANT_BASE: ${{ steps.commit-extra-file.outputs.base }}
+          ONE_CHANGED: ${{ steps.dc-file-only.outputs.dependencies_changed }}
+          ONE_REASON: ${{ steps.dc-file-only.outputs.dependency_change_reason }}
+          ONE_BASE: ${{ steps.dc-file-only.outputs.dependency_change_base }}
+          # yamllint disable-line rule:line-length
+          EXTRA_CHANGED: ${{ steps.dc-extra-file.outputs.dependencies_changed }}
+          # yamllint disable-line rule:line-length
+          EXTRA_REASON: ${{ steps.dc-extra-file.outputs.dependency_change_reason }}
+          # yamllint disable-line rule:line-length
+          EXTRA_BASE: ${{ steps.dc-extra-file.outputs.dependency_change_base }}
+        run: |
+          # The file counts only once it is named as an extra file
+          set -euo pipefail
+          for run in ONE EXTRA; do
+            changed_var="${run}_CHANGED"
+            reason_var="${run}_REASON"
+            base_var="${run}_BASE"
+            echo "${run}: changed='${!changed_var}'" \
+              "base='${!base_var}' reason='${!reason_var}'"
+            [ "${!base_var}" = "$WANT_BASE" ] \
+              || { echo "❌ ${run}: Wrong base"; exit 1; }
+          done
+          [ "$ONE_CHANGED" = false ] \
+            || { echo '❌ ONE: Expected false'; exit 1; }
+          [ "$EXTRA_CHANGED" = true ] \
+            || { echo '❌ EXTRA: Expected true'; exit 1; }
+          [ ! -e "$SIDECAR" ] || { echo '❌ Sidecar left'; exit 1; }
+          echo '✅ An extra file counts as a dependency change'
+
       # A replace ref swaps one object for another wherever git reads
       # it. Replacing the commit with its parent makes it diff as empty.
       - name: 'Commit a package.json and replace it with its parent'
