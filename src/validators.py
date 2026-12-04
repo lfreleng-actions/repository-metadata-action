@@ -296,7 +296,8 @@ class InputValidator:
         """
         Sanitize a string for GitHub Action output.
 
-        Removes control characters and limits length.
+        Removes control characters, replaces lone surrogates with U+FFFD
+        so the result encodes as UTF-8, and limits length.
 
         Args:
             value: String to sanitize
@@ -310,6 +311,9 @@ class InputValidator:
 
         # Remove null bytes and other control characters (except newlines/tabs)
         sanitized = re.sub(r"[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]", "", value)
+
+        # A lone surrogate (undecodable input) cannot be written as UTF-8
+        sanitized = re.sub(r"[\ud800-\udfff]", "\ufffd", sanitized)
 
         # Truncate if too long
         if len(sanitized) > max_length:

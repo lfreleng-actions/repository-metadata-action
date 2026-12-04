@@ -552,7 +552,6 @@ class TestMarkdownFormatterTable:
         # Should escape the pipes
         assert "value\\|with\\|pipes" in result_str
 
-    @pytest.mark.xfail(strict=True, reason="values break out of their code span")
     @pytest.mark.parametrize(
         ("value", "row"),
         [
@@ -571,14 +570,12 @@ class TestMarkdownFormatterTable:
         assert result[4] == row
         assert all("\n" not in line and "\r" not in line for line in result)
 
-    @pytest.mark.xfail(strict=True, reason="line breaks end the table row")
     def test_format_table_link_value_stays_on_one_row(self, formatter):
         """A link value with a line break still renders as one row."""
         result = formatter._format_table("T", {"u": "a\nb"}, link_keys={"u"})
 
         assert result[4] == "| u | [a b](<a b>) |"
 
-    @pytest.mark.xfail(strict=True, reason="link values are not escaped")
     @pytest.mark.parametrize(
         ("value", "cell"),
         [
@@ -596,7 +593,6 @@ class TestMarkdownFormatterTable:
 
         assert result[4] == f"| u | {cell} |"
 
-    @pytest.mark.xfail(strict=True, reason="lone surrogates reach the summary")
     def test_format_table_replaces_lone_surrogates(self, formatter):
         """A lone surrogate becomes U+FFFD, so the summary encodes as UTF-8."""
         result = formatter._format_table("T", {"k": "a\udcff", "u": "b\udcff"}, link_keys={"u"})

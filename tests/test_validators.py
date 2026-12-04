@@ -444,7 +444,6 @@ class TestOutputStringSanitization:
         result = InputValidator.sanitize_output_string(text)
         assert result == text
 
-    @pytest.mark.xfail(strict=True, reason="lone surrogates reach the outputs")
     def test_replaces_lone_surrogates(self):
         """A lone surrogate becomes U+FFFD, so the result encodes as UTF-8."""
         result = InputValidator.sanitize_output_string("\x00\udcffa\ud800")
