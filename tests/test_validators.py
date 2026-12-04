@@ -507,3 +507,23 @@ class TestIntegerValidation:
         """Test empty string."""
         with pytest.raises(ValidationError, match="must be an integer"):
             InputValidator.validate_integer("")
+
+
+class TestTrailingNewlineRejected:
+    """A pattern ending in '$' also matches before a final newline."""
+
+    @pytest.mark.xfail(strict=True, reason="validators accept a trailing newline")
+    @pytest.mark.parametrize(
+        ("validator", "value"),
+        [
+            (InputValidator.validate_sha, "abcdef0\n"),
+            (InputValidator.validate_repository_name, "o/r\n"),
+            (InputValidator.validate_ref_name, "main\n"),
+            (InputValidator.validate_actor_name, "bob\n"),
+            (InputValidator.validate_event_name, "push\n"),
+        ],
+    )
+    def test_trailing_newline_rejected(self, validator, value):
+        """Each string validator refuses a value ending in a newline."""
+        with pytest.raises(ValidationError):
+            validator(value)
