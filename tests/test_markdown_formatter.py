@@ -551,3 +551,55 @@ class TestMarkdownFormatterTable:
 
         # Should escape the pipes
         assert "value\\|with\\|pipes" in result_str
+
+    @pytest.mark.xfail(strict=True, reason="values break out of their code span")
+    @pytest.mark.parametrize(
+        ("value", "row"),
+        [
+            ("a\nb", "| k | `a b` |"),
+            ("a\r\nb\rc", "| k | `a b c` |"),
+            ("x`y", "| k | ``x`y`` |"),
+            ("`x", "| k | `` `x `` |"),
+            ("a``b`", "| k | ``` a``b` ``` |"),
+            (" a ", "| k | `  a  ` |"),
+        ],
+    )
+    def test_format_table_value_stays_in_one_code_span(self, formatter, value, row):
+        """A value renders as one table row holding one code span."""
+        result = formatter._format_table("T", {"k": value})
+
+        assert result[4] == row
+        assert all("\n" not in line and "\r" not in line for line in result)
+
+    @pytest.mark.xfail(strict=True, reason="line breaks end the table row")
+    def test_format_table_link_value_stays_on_one_row(self, formatter):
+        """A link value with a line break still renders as one row."""
+        result = formatter._format_table("T", {"u": "a\nb"}, link_keys={"u"})
+
+        assert result[4] == "| u | [a b](<a b>) |"
+
+    @pytest.mark.xfail(strict=True, reason="link values are not escaped")
+    @pytest.mark.parametrize(
+        ("value", "cell"),
+        [
+            (
+                "x](https://example.org/other) [x",
+                r"[x\]\(https://example.org/other\) \[x](<x\]\(https://example.org/other\) \[x>)",
+            ),
+            ("*a*_b_&amp;~c~", r"[\*a\*\_b\_\&amp;\~c\~](\*a\*\_b\_\&amp;\~c\~)"),
+            ("<a>\\`|", r"[\<a\>\\\`\|](\<a\>\\\`\|)"),
+        ],
+    )
+    def test_format_table_link_value_stays_one_link(self, formatter, value, cell):
+        """A link value cannot close its link early or start other syntax."""
+        result = formatter._format_table("T", {"u": value}, link_keys={"u"})
+
+        assert result[4] == f"| u | {cell} |"
+
+    @pytest.mark.xfail(strict=True, reason="lone surrogates reach the summary")
+    def test_format_table_replaces_lone_surrogates(self, formatter):
+        """A lone surrogate becomes U+FFFD, so the summary encodes as UTF-8."""
+        result = formatter._format_table("T", {"k": "a\udcff", "u": "b\udcff"}, link_keys={"u"})
+
+        assert result[4:6] == ["| k | `a\ufffd` |", "| u | [b\ufffd](b\ufffd) |"]
+        assert "\n".join(result).encode("utf-8")
