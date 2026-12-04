@@ -1014,3 +1014,23 @@ Apache-2.0
 
 Contributions are welcome! Please ensure all changes pass the pre-commit
 hooks and tests.
+
+### Fuzzing
+
+Two [Atheris](https://github.com/google/atheris) harnesses under `fuzz/`
+check the input validators (`fuzz/fuzz_validators.py`) and the output
+sanitizer and step summary tables (`fuzz/fuzz_summaries.py`) against
+their documented contracts. An organisation-wide job runs them daily.
+`tests/test_fuzz_harnesses.py` replays every seed without Atheris.
+
+To fuzz by hand from the repository root on Linux x86_64:
+
+```bash
+uv sync --extra dev
+uv pip install atheris
+uv run --no-sync python fuzz/fuzz_validators.py -max_total_time=60
+uv run --no-sync python fuzz/fuzz_summaries.py crash-file
+```
+
+With no file argument a harness fuzzes from its built-in seeds; given a
+file, it replays that input once.
