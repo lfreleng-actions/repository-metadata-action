@@ -512,7 +512,6 @@ class TestIntegerValidation:
 class TestTrailingNewlineRejected:
     """A pattern ending in '$' also matches before a final newline."""
 
-    @pytest.mark.xfail(strict=True, reason="validators accept a trailing newline")
     @pytest.mark.parametrize(
         ("validator", "value"),
         [
