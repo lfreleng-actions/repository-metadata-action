@@ -67,7 +67,7 @@ class InputValidator:
         if not sha:
             raise ValidationError(f"{field_name} cannot be empty")
 
-        if not InputValidator.SHA_PATTERN.match(sha):
+        if not InputValidator.SHA_PATTERN.fullmatch(sha):
             raise ValidationError(
                 f"{field_name} contains invalid characters. "
                 f"Expected hexadecimal string (7-64 chars), got: {sha[:20]}..."
@@ -92,7 +92,7 @@ class InputValidator:
         if not repo_name:
             raise ValidationError("Repository name cannot be empty")
 
-        if not InputValidator.REPO_NAME_PATTERN.match(repo_name):
+        if not InputValidator.REPO_NAME_PATTERN.fullmatch(repo_name):
             raise ValidationError(
                 f"Repository name must be in 'owner/repo' format. Got: {repo_name}"
             )
@@ -124,7 +124,7 @@ class InputValidator:
         if not ref_name:
             raise ValidationError(f"{field_name} cannot be empty")
 
-        if not InputValidator.REF_NAME_PATTERN.match(ref_name):
+        if not InputValidator.REF_NAME_PATTERN.fullmatch(ref_name):
             raise ValidationError(
                 f"{field_name} contains invalid characters. "
                 f"Allowed: alphanumeric, dash, underscore, dot, slash. "
@@ -159,7 +159,7 @@ class InputValidator:
         if not actor_name:
             raise ValidationError("Actor name cannot be empty")
 
-        if not InputValidator.ACTOR_NAME_PATTERN.match(actor_name):
+        if not InputValidator.ACTOR_NAME_PATTERN.fullmatch(actor_name):
             raise ValidationError(
                 f"Actor name contains invalid characters. "
                 f"Must be alphanumeric with dashes and square brackets (for bots), 1-39 chars. "
@@ -185,7 +185,7 @@ class InputValidator:
         if not event_name:
             raise ValidationError("Event name cannot be empty")
 
-        if not InputValidator.EVENT_NAME_PATTERN.match(event_name):
+        if not InputValidator.EVENT_NAME_PATTERN.fullmatch(event_name):
             raise ValidationError(
                 f"Event name contains invalid characters. "
                 f"Expected lowercase with underscores. "
@@ -296,7 +296,8 @@ class InputValidator:
         """
         Sanitize a string for GitHub Action output.
 
-        Removes control characters and limits length.
+        Removes control characters, replaces lone surrogates with U+FFFD
+        so the result encodes as UTF-8, and limits length.
 
         Args:
             value: String to sanitize
@@ -310,6 +311,9 @@ class InputValidator:
 
         # Remove null bytes and other control characters (except newlines/tabs)
         sanitized = re.sub(r"[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]", "", value)
+
+        # A lone surrogate (undecodable input) cannot be written as UTF-8
+        sanitized = re.sub(r"[\ud800-\udfff]", "\ufffd", sanitized)
 
         # Truncate if too long
         if len(sanitized) > max_length:

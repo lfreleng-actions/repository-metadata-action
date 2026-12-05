@@ -444,6 +444,13 @@ class TestOutputStringSanitization:
         result = InputValidator.sanitize_output_string(text)
         assert result == text
 
+    def test_replaces_lone_surrogates(self):
+        """A lone surrogate becomes U+FFFD, so the result encodes as UTF-8."""
+        result = InputValidator.sanitize_output_string("\x00\udcffa\ud800")
+
+        assert result == "\ufffda\ufffd"
+        assert result.encode("utf-8") == "\ufffda\ufffd".encode()
+
 
 class TestIntegerValidation:
     """Tests for integer validation."""
@@ -507,3 +514,22 @@ class TestIntegerValidation:
         """Test empty string."""
         with pytest.raises(ValidationError, match="must be an integer"):
             InputValidator.validate_integer("")
+
+
+class TestTrailingNewlineRejected:
+    """A pattern ending in '$' also matches before a final newline."""
+
+    @pytest.mark.parametrize(
+        ("validator", "value"),
+        [
+            (InputValidator.validate_sha, "abcdef0\n"),
+            (InputValidator.validate_repository_name, "o/r\n"),
+            (InputValidator.validate_ref_name, "main\n"),
+            (InputValidator.validate_actor_name, "bob\n"),
+            (InputValidator.validate_event_name, "push\n"),
+        ],
+    )
+    def test_trailing_newline_rejected(self, validator, value):
+        """Each string validator refuses a value ending in a newline."""
+        with pytest.raises(ValidationError):
+            validator(value)

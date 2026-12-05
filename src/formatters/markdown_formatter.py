@@ -6,7 +6,10 @@ Markdown formatter for GitHub Step Summary.
 Generates formatted markdown output for the action summary.
 """
 
+import re
 from typing import TYPE_CHECKING
+
+from .table_cells import table_code_span, table_link
 
 if TYPE_CHECKING:
     from ..models import CompleteMetadata
@@ -380,12 +383,14 @@ class MarkdownFormatter:
         lines.append("| -------- | ----- |")
 
         for key, value in populated_data.items():
-            # Escape markdown special characters in values
-            safe_value = self._escape_markdown(str(value))
+            # A line ending would end the table row; a code span shows it as a space
+            flat_value = re.sub(r"\r\n?|\n", " ", str(value))
+            # A lone surrogate (undecodable input) cannot be written as UTF-8
+            flat_value = re.sub(r"[\ud800-\udfff]", "\ufffd", flat_value)
             if link_keys and key in link_keys:
-                lines.append(f"| {key} | [{safe_value}]({safe_value}) |")
+                lines.append(f"| {key} | {table_link(flat_value)} |")
             else:
-                lines.append(f"| {key} | `{safe_value}` |")
+                lines.append(f"| {key} | {table_code_span(flat_value)} |")
 
         lines.append("")
         return lines
